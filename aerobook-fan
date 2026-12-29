@@ -1,0 +1,73 @@
+#!/bin/sh
+# aerobook-fan: fan control for the Chuwi AeroBook Plus 15.6 (ITE EC, firmware V01.0A.10)
+# SPDX-License-Identifier: GPL-2.0-only
+#
+# The EC firmware drives the fan by itself, but its curve is too low. The only
+# command it accepts from the operating system is bit 0 of EC register 0x10:
+# fan at full speed (PWM 0xF0). The firmware uses that register for nothing else
+# and clears it whenever the machine enters S0 (boot or resume). This script sets
+# and clears that bit, with hysteresis on the CPU temperature.
+#
+# Needs ec_sys with write_support=Y. Writing is switched on only for the moment
+# of each write, then off again.
+
+ON_C=${ON_C:-68}              # at or above this temperature (C): full speed
+OFF_C=${OFF_C:-58}            # at or below this one: back to the EC's own curve
+MIN_ON_S=${MIN_ON_S:-30}      # shortest time at full speed, in seconds
+ON_DELAY_S=${ON_DELAY_S:-10}  # ignore peaks shorter than this many seconds
+PERIOD=${PERIOD:-2}           # seconds between checks
+
+# The paths can be overridden for testing
+EC=${EC:-/sys/kernel/debug/ec/ec0/io}
+WS=${WS:-/sys/module/ec_sys/parameters/write_support}
+THERMAL=${THERMAL:-/sys/class/thermal}
+REG=16   # 0x10
+
+log() { echo "aerobook-fan: $*"; }
+
+cpu_temp() {
+    for z in "$THERMAL"/thermal_zone*; do
+        [ "$(cat "$z/type" 2>/dev/null)" = x86_pkg_temp ] && { echo $(( $(cat "$z/temp") / 1000 )); return; }
+    done
+    # fallback: CPU temperature as seen by the EC (register 0x70)
+    dd if="$EC" bs=1 skip=112 count=1 2>/dev/null | od -An -tu1 | tr -d ' '
+}
+
+rd() { dd if="$EC" bs=1 skip=$REG count=1 2>/dev/null | od -An -tu1 | tr -d ' '; }
+
+wr() {
+    echo Y > "$WS"
+    printf "\\$(printf '%03o' "$1")" | dd of="$EC" bs=1 seek=$REG count=1 conv=notrunc 2>/dev/null
+    echo N > "$WS"
+}
+
+stop() { wr 0; log "exit, EC 0x10 = $(rd)"; exit 0; }
+
+[ -e "$EC" ] || { log "$EC is missing (debugfs not mounted, or no ec_sys?)"; exit 1; }
+[ -w "$EC" ] || { log "$EC is not writable: boot with ec_sys.write_support=Y"; exit 1; }
+echo N > "$WS"
+trap stop INT TERM
+
+state=0; on_since=0; hot_since=0
+log "start: ON>=${ON_C}C for ${ON_DELAY_S}s, OFF<=${OFF_C}C min_on=${MIN_ON_S}s"
+while :; do
+    v=$(rd)
+    case "$v" in
+        0|1) ;;
+        *) log "unexpected value in EC 0x10 ($v): not writing, exiting"; echo N > "$WS"; exit 1 ;;
+    esac
+    t=$(cpu_temp); now=$(date +%s)
+    if [ "$t" -ge "$ON_C" ]; then
+        [ "$hot_since" = 0 ] && hot_since=$now
+    else
+        hot_since=0
+    fi
+    if [ "$state" = 0 ] && [ "$hot_since" != 0 ] && [ $((now - hot_since)) -ge "$ON_DELAY_S" ]; then
+        state=1; on_since=$now; log "CPU ${t}C for $((now - hot_since))s -> full speed"
+    elif [ "$state" = 1 ] && [ "$t" -le "$OFF_C" ] && [ $((now - on_since)) -ge "$MIN_ON_S" ]; then
+        state=0; log "CPU ${t}C -> automatic curve"
+    fi
+    # realign (also after a suspend: the EC clears 0x10 when entering S0)
+    [ "$v" = "$state" ] || wr "$state"
+    sleep "$PERIOD"
+done

@@ -1,0 +1,16 @@
+[Unit]
+Description=Fan control for the Chuwi AeroBook Plus (EC register 0x10)
+After=sys-kernel-debug.mount
+Requires=sys-kernel-debug.mount
+
+[Service]
+Type=simple
+# Where ec_sys is a module, load it writable. Where it is built into the kernel
+# (Debian), this does nothing: use the kernel command line, see README.md.
+ExecStartPre=-/sbin/modprobe ec_sys write_support=1
+ExecStart=/usr/local/sbin/aerobook-fan
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
