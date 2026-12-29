@@ -1,6 +1,16 @@
 # aerobook-fan-linux
 
-Fan control on Linux for the **Chuwi AeroBook Plus 15.6** (mainboard SU156SWR100).
+Fan control for the **Chuwi AeroBook Plus 15.6**, for Linux installations where the fan does not work as it should.
+
+It is for this version of the laptop:
+
+| | |
+|---|---|
+| Model | Chuwi AeroBook Plus 15.6" |
+| CPU | Intel Core i5, 6th generation (i5-6287U) |
+| Graphics | Intel Iris Graphics 550 |
+| Display | 4K (3840x2160) |
+| Mainboard | SU156SWR100 |
 
 ## The problem
 
@@ -69,7 +79,7 @@ sudo sh install.sh --uninstall
 
 ## In italiano
 
-Sul Chuwi AeroBook Plus 15.6 con Linux la ventola resta lenta anche quando il processore scalda. Questo piccolo servizio la porta al massimo quando la CPU resta a 68 °C o più per 10 secondi, e la restituisce al controllo automatico quando scende a 58 °C. Non modifica né il BIOS né il firmware. Va usato **solo** su questo modello. Per installarlo: aggiungere `ec_sys.write_support=Y` alla riga del kernel in `/etc/default/grub`, eseguire `sudo update-grub`, riavviare e lanciare `sudo sh install.sh`.
+Per il Chuwi AeroBook Plus 15.6 con Intel Core i5 di sesta generazione (i5-6287U), grafica Intel Iris 550 e schermo 4K, nelle installazioni di Linux in cui la ventola non funziona come dovrebbe: resta lenta anche quando il processore scalda. Questo piccolo servizio la porta al massimo quando la CPU resta a 68 °C o più per 10 secondi, e la restituisce al controllo automatico quando scende a 58 °C. Non modifica né il BIOS né il firmware. Va usato **solo** su questo modello. Per installarlo: aggiungere `ec_sys.write_support=Y` alla riga del kernel in `/etc/default/grub`, eseguire `sudo update-grub`, riavviare e lanciare `sudo sh install.sh`.
 
 ## License and warranty
 
